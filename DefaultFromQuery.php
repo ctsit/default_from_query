@@ -35,6 +35,185 @@ class DefaultFromQuery extends AbstractExternalModule
     }
 
     /**
+     * @inheritdoc
+     *
+     * On survey pages REDCap builds the form elements (including each field's
+     * action tag list) before this hook fires, so in addition to injecting
+     * the @DEFAULT value into the field metadata we must add @DEFAULT to the
+     * already-built element so renderForm() applies it.
+     */
+    function redcap_survey_page_top($project_id, $record, $instrument, $event_id, $group_id, $survey_hash, $response_id, $repeat_instance)
+    {
+        // $record is null on the first load of a survey page, even for
+        // existing records. REDCap always sets $_GET['id']: either the real
+        // record or a provisional auto-number for a new public survey.
+        $record = $record ?? ($_GET['id'] ?? null);
+
+        if ($record !== null && $this->currentFormHasData($record, $instrument, $event_id, $repeat_instance)) {
+            return;
+        }
+
+        $filled = $this->setDefaultValues(
+            $project_id,
+            $record,
+            $instrument,
+            $event_id,
+            $group_id,
+            $repeat_instance,
+            true,
+        );
+        if (empty($filled)) {
+            return;
+        }
+
+        global $elements;
+        if (!is_array($elements)) {
+            return;
+        }
+        foreach ($elements as &$element) {
+            if (!isset($element['name']) || !in_array($element['name'], $filled, true)) {
+                continue;
+            }
+            $tags = explode(' ', trim($element['action_tag_class'] ?? ''));
+            if (!in_array('@DEFAULT', $tags, true)) {
+                $element['action_tag_class'] = trim(($element['action_tag_class'] ?? '') . ' @DEFAULT');
+            }
+        }
+        unset($element);
+    }
+
+    /**
+     * @inheritdoc
+     *
+     * Records survey approvals. A save by a super user approves the current
+     * version of every query marked "Allow on survey pages". A save by anyone
+     * else leaves approvals unchanged, so any query they altered stops running
+     * on surveys until a super user saves the configuration again.
+     */
+    function redcap_module_save_configuration($project_id)
+    {
+        if (empty($project_id)) {
+            return;
+        }
+
+        $queries = $this->getSubSettings('queries', $project_id);
+
+        if ($this->isSuperUser()) {
+            $approved = [];
+            foreach ($queries as $query) {
+                if (!empty($query['allow_on_surveys'])) {
+                    $approved[] = $this->queryFingerprint($query);
+                }
+            }
+            $this->setSystemSetting($this->surveyApprovalsKey($project_id), array_values(array_unique($approved)));
+            return;
+        }
+
+        $suspended = $this->getSuspendedSurveyQueryNames($project_id, $queries);
+        if (empty($suspended)) {
+            return;
+        }
+        $message = 'Survey use suspended pending REDCap administrator approval for query: ' . implode(', ', $suspended);
+        $this->log($message, ['project_id' => $project_id]);
+        \REDCap::logEvent('Default From Query: survey use suspended', $message, null, null, null, $project_id);
+    }
+
+    /**
+     * @inheritdoc
+     *
+     * Warns project users when a query allowed on surveys has been changed by
+     * a non-admin and is waiting for re-approval.
+     */
+    function redcap_every_page_top($project_id)
+    {
+        if (empty($project_id) || !defined('PAGE')) {
+            return;
+        }
+        if (!in_array(PAGE, ['ExternalModules/manager/project.php', 'Design/online_designer.php'], true)) {
+            return;
+        }
+
+        $suspended = $this->getSuspendedSurveyQueryNames($project_id, $this->getSubSettings('queries', $project_id));
+        if (empty($suspended)) {
+            return;
+        }
+
+        $names = implode(', ', array_map(function ($name) {
+            return '<code>' . htmlspecialchars((string) $name, ENT_QUOTES) . '</code>';
+        }, $suspended));
+        echo '<div class="alert alert-warning" style="max-width:800px;margin:10px 0;">'
+            . '<b>Default From Query:</b> these queries were changed after a REDCap administrator allowed them on survey pages, '
+            . 'so they will not run on surveys: ' . $names . '. '
+            . 'Ask a REDCap administrator to review the queries and save the module configuration to re-approve them.'
+            . '</div>';
+    }
+
+    /**
+     * Computes a fingerprint of the parts of a query that a non-admin could
+     * change or that determine what the query reads.
+     *
+     * @param array $query A query sub-settings entry.
+     * @return string
+     */
+    function queryFingerprint(array $query)
+    {
+        return hash('sha256', json_encode([
+            (string) ($query['query_name'] ?? ''),
+            (string) ($query['query_sql'] ?? ''),
+            (string) ($query['pid1'] ?? ''),
+            (string) ($query['pid2'] ?? ''),
+            (string) ($query['pid3'] ?? ''),
+        ]));
+    }
+
+    /**
+     * System-setting key holding the approved query fingerprints for a project.
+     * A system setting is used because non-admins cannot write system settings.
+     *
+     * @param int $project_id
+     * @return string
+     */
+    function surveyApprovalsKey($project_id)
+    {
+        return 'survey-approvals-pid-' . (int) $project_id;
+    }
+
+    /**
+     * Returns TRUE if a query may run on survey pages.
+     *
+     * @param array $query
+     * @param int   $project_id
+     * @return bool
+     */
+    function isApprovedForSurveys(array $query, $project_id)
+    {
+        if (empty($query['allow_on_surveys'])) {
+            return false;
+        }
+        $approved = $this->getSystemSetting($this->surveyApprovalsKey($project_id));
+        return is_array($approved) && in_array($this->queryFingerprint($query), $approved, true);
+    }
+
+    /**
+     * Lists names of queries marked "Allow on survey pages" that have no
+     * matching admin approval.
+     *
+     * @param int   $project_id
+     * @param array $queries
+     * @return string[]
+     */
+    function getSuspendedSurveyQueryNames($project_id, array $queries)
+    {
+        $suspended = [];
+        foreach ($queries as $query) {
+            if (!empty($query['allow_on_surveys']) && !$this->isApprovedForSurveys($query, $project_id)) {
+                $suspended[] = (string) ($query['query_name'] ?? '');
+            }
+        }
+        return $suspended;
+    }
+
+    /**
      * Sets default values for fields tagged with @DEFAULT-FROM-QUERY.
      *
      * Iterates project metadata for the current form, looks up the named query
@@ -47,9 +226,13 @@ class DefaultFromQuery extends AbstractExternalModule
      * @param int $event_id
      * @param int $group_id
      * @param int $repeat_instance
+     * @param bool $is_survey Only run queries approved for survey pages.
+     * @return string[] Names of the fields whose default was set.
      */
-    function setDefaultValues($project_id, $record, $instrument, $event_id, $group_id, $repeat_instance)
+    function setDefaultValues($project_id, $record, $instrument, $event_id, $group_id, $repeat_instance, $is_survey = false)
     {
+        $filled = [];
+
         global $Proj;
 
         // Support draft preview mode
@@ -76,6 +259,9 @@ class DefaultFromQuery extends AbstractExternalModule
             if ($query === null) {
                 continue;
             }
+            if ($is_survey && !$this->isApprovedForSurveys($query, $project_id)) {
+                continue;
+            }
 
             // Optional other project references
             $pids = [
@@ -92,7 +278,10 @@ class DefaultFromQuery extends AbstractExternalModule
             }
 
             $update_misc($field_name, $this->overrideActionTag('@DEFAULT', $value, $misc));
+            $filled[] = $field_name;
         }
+
+        return $filled;
     }
 
     /**
@@ -245,7 +434,8 @@ class DefaultFromQuery extends AbstractExternalModule
     {
         global $double_data_entry, $user_rights;
 
-        if ($double_data_entry && $user_rights['double_data'] != 0) {
+        // $user_rights is not set on survey pages.
+        if ($double_data_entry && is_array($user_rights) && ($user_rights['double_data'] ?? 0) != 0) {
             $record = $record . '--' . $user_rights['double_data'];
         }
 
