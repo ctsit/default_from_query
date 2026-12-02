@@ -5,7 +5,8 @@
 - Suspend a query's survey use when a non-admin changes its name or additional project IDs, warn on the External Modules page and Online Designer, and log the suspension until an administrator re-approves it (@pbchase)
 
 ## Other
-- Add survey tests, survey test fields, and the `survey_queries_extant_records` example query to the test project and `testing.md` (@pbchase)
+- Add a longitudinal survey test project (`examples/DefaultFromQueryLongitudinalTest.REDCap.xml`) and survey tests (Test 3) to `testing.md` (@pbchase)
+- Rename the repeating test project to `examples/DefaultFromQueryRepeatingTest.REDCap.xml` (@pbchase)
 
 # default_from_query 2.0.1 (released 2026-04-03)
 

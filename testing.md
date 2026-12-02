@@ -15,7 +15,7 @@ This test verifies that the `next_visitnum` query correctly suggests the next se
 
 ### Setup
 
-1. In REDCap, create a new project by importing `examples/DefaultFromQueryTest.REDCap.xml` via **New Project > Upload a REDCap project XML file**.
+1. In REDCap, create a new project by importing `examples/DefaultFromQueryRepeatingTest.REDCap.xml` via **New Project > Upload a REDCap project XML file**.
 2. Enable the Default From Query module for this project via **Manage External Modules**.
 3. Open the module's project configuration and add a query entry:
    - **Query Name:** `next_visitnum`
@@ -53,10 +53,10 @@ This test verifies that the `next_visitnum` query correctly suggests the next se
 
 This test builds on the project created in Test 1 (referred to below as **Project 1**).
 
-1. Create a second REDCap project by importing `examples/DefaultFromQueryTest.REDCap.xml` again via **New Project > Upload a REDCap project XML file**. This is **Project 2**.
+1. Create a second REDCap project by importing `examples/DefaultFromQueryRepeatingTest.REDCap.xml` again via **New Project > Upload a REDCap project XML file**. This is **Project 2**.
 2. Note the **Project ID** of Project 2 (visible next to the project title).
 3. In **Project 2**, navigate to the **Record Home Page** for record `102`.
-4. Open an existing instance of the **Header** form (or create one if none exists) and manually set the visit number to **5**. Save the form.
+4. Open an existing instance of the **Header** form (or create one if none exists) and manually set "Visit Number (using a query of two projects)" (`visitnum_2`) to **5**. Save the form. (`examples/two_projects.sql` looks up the same field name in Project 2, so this is the field that must hold 5.)
 
 ### Reconfigure the query in Project 1
 
@@ -76,71 +76,71 @@ This test builds on the project created in Test 1 (referred to below as **Projec
 
 ---
 
-## Test 3: Surveys
+## Test 3: Surveys in a longitudinal project
 
-This test verifies that `@DEFAULT-FROM-QUERY` fills fields on survey pages, but only for queries a REDCap administrator has allowed on surveys, and that a non-admin's edit to such a query suspends its survey use until an administrator re-approves it.
+This test shows `@DEFAULT-FROM-QUERY` working the way surveys are typically used: a survey sent to an existing record at a follow-up event of a longitudinal project. Only queries a REDCap administrator has allowed on surveys run there, and a non-admin's edit to such a query suspends its survey use until an administrator re-approves it.
 
-The **Header** instrument is already enabled as a survey in `examples/DefaultFromQueryTest.REDCap.xml`. It is the first instrument in the first event, so it has a public survey link.
+`examples/DefaultFromQueryLongitudinalTest.REDCap.xml` defines five events (**Baseline**, **Follow-Up 1** to **Follow-Up 4**), each containing the **Header** instrument, which is enabled as a survey. Records `101` and `102` have Header data at Baseline only: record 101 has visit number 1, record 102 has visit number 2.
+
+The expected values below assume **Project 2** is as Tests 1 and 2 left it: record `102` has `visitnum_2` = 5, and record `101` has `visitnum_2` = 1.
 
 ### Prerequisites
 
-- **Project 1** from Test 1, with the `next_visitnum_two_projects` query from Test 2.
-- A second REDCap user who is **not** a REDCap administrator and has **Project Design and Setup** rights in Project 1 (needed for Test 3f).
+- **Project 1** and **Project 2** from Tests 1 and 2.
+- A second REDCap user who is **not** a REDCap administrator (needed for Test 3e).
 
 ### Setup
 
-1. As a REDCap administrator, open the Default From Query module configuration in **Project 1**.
-2. Add a new query entry:
-   - **Query Name:** `survey_queries_extant_records`
-   - **SQL:** paste the contents of `examples/survey_queries_extant_records.sql`
-   - Tick **Allow on survey pages**.
-3. Tick **Allow on survey pages** for the `next_visitnum` and `next_visitnum_two_projects` entries too.
-4. Save the configuration. Saving as an administrator is what approves these queries for survey use.
+1. Create a third project by importing `examples/DefaultFromQueryLongitudinalTest.REDCap.xml` via **New Project > Upload a REDCap project XML file**. This is **Project 3**.
+2. Enable the Default From Query module for Project 3 via **Manage External Modules**.
+3. Add the non-admin user to Project 3 with **Project Design and Setup** rights.
+4. As a REDCap administrator, open the module's configuration in Project 3 and add the same two queries as Project 1:
+   - **Query Name:** `next_visitnum`; **SQL:** contents of `examples/one_project.sql`; leave the additional project IDs blank; tick **Allow on survey pages**.
+   - **Query Name:** `next_visitnum_two_projects`; **SQL:** contents of `examples/two_projects.sql`; **Additional Project ID 1 (pid1):** the Project ID of **Project 2** (the same pid1 as in Project 1); tick **Allow on survey pages**.
+5. Save the configuration. Saving as an administrator is what approves these queries for survey use.
 
-### Test 3a: Public survey for a new record
+### Test 3a: Survey at a follow-up event, opened by staff
 
-1. Go to **Survey Distribution Tools** and copy the **Public Survey URL**.
-2. Open the URL in a private/incognito browser window.
-3. Verify:
-   - "Visit Number" (`visitnum`) shows **1**, and "Visit Number (using a query of two projects)" (`visitnum_2`) shows **1**. These queries look up the current record, which doesn't exist yet.
-   - "Visit Number (survey queries extant records…)" (`visitnum_3`) shows **2**. Records 101 and 102 both hold `visitnum_3` = 1.
-4. Submit the survey.
-
-### Test 3b: Public survey value increments
-
-1. Open the Public Survey URL again in a new private window.
-2. Verify `visitnum_3` now shows **3**. Do not submit.
-
-### Test 3c: Survey for an existing record
-
-1. Log in normally and open the **Record Home Page** for record `101`.
-2. Add a new instance of the repeating **UDS-Visit** event and open its **Header** form.
+1. In Project 3, open the **Record Home Page** for record `102`.
+2. Click the **Header** status icon in the **Follow-Up 1** column.
 3. From the **Survey options** menu, choose **Open survey**.
-4. Verify that `visitnum` shows **2** (record 101 already has visit 1) and that `visitnum_3` shows one more than the highest `visitnum_3` in the project.
+4. Verify:
+   - "Visit Number" (`visitnum`) shows **3**: record 102's Baseline visit number (2) plus 1.
+   - "Visit Number (using a query of two projects)" (`visitnum_2`) shows **6**: the larger of record 102's `visitnum_2` here (2) and in Project 2 (5), plus 1.
+5. Submit the survey.
 
-### Test 3d: Saved values are not overwritten
+### Test 3b: Survey link opened by a respondent who isn't logged in
 
-1. Open the **Header** form for record `101` in the **Non-UDS data** event.
+1. In Project 3, go to **Survey Distribution Tools > Participant List**.
+2. Choose **Header** in the **Follow-Up 2** event and copy the survey link for record `102`.
+3. Open the link in a private/incognito browser window.
+4. Verify `visitnum` shows **4** and `visitnum_2` shows **7**. Both now count the Follow-Up 1 response submitted in Test 3a.
+5. Submit the survey.
+
+### Test 3c: Saved values are not overwritten
+
+1. Open the **Header** form for record `101` at **Baseline**.
 2. From the **Survey options** menu, choose **Open survey**.
-3. Verify the saved values are unchanged: `visitnum`, `visitnum_2` and `visitnum_3` all show **1**.
+3. Verify the saved values are shown unchanged: `visitnum` = **1** and `visitnum_2` = **1**. Close the survey without submitting.
 
-### Test 3e: Queries not allowed on surveys do not run
+### Test 3d: Queries not allowed on surveys do not run
 
-1. As an administrator, untick **Allow on survey pages** for `survey_queries_extant_records` and save.
-2. Open the Public Survey URL in a new private window. Verify `visitnum_3` is **empty**.
-3. In data entry, add a new record and open **Header**. Verify `visitnum_3` is still filled in.
-4. Re-tick **Allow on survey pages** for `survey_queries_extant_records` and save.
+1. As an administrator, untick **Allow on survey pages** for `next_visitnum_two_projects` and save.
+2. Open **Header** for record `101` at **Follow-Up 1** and choose **Survey options > Open survey**.
+3. Verify `visitnum` shows **2** and `visitnum_2` is **empty**. Close the survey without submitting.
+4. Open the same form as a data entry form. Verify `visitnum_2` shows **2**, because the setting only affects surveys. Leave the form without saving.
+5. Re-tick **Allow on survey pages** for `next_visitnum_two_projects` and save.
 
-### Test 3f: A non-admin edit suspends survey use
+### Test 3e: A non-admin edit suspends survey use
 
-1. Log in as the non-admin user and open the Default From Query module configuration in Project 1.
-2. Change the **Query Name** of `survey_queries_extant_records` to `survey_queries_extant_records_v2` and save. (Non-admins cannot see or change the SQL or the **Allow on survey pages** box, but they can change the name and the additional project IDs.)
-3. In the Online Designer, update the `visitnum_3` action tag to `@DEFAULT-FROM-QUERY='survey_queries_extant_records_v2'`.
-4. Verify that a yellow **Default From Query** warning naming `survey_queries_extant_records_v2` appears on the **External Modules** page and in the **Online Designer**.
-5. Verify that the project **Logging** page has a "Default From Query: survey use suspended" entry.
-6. Open the Public Survey URL in a new private window. Verify `visitnum_3` is **empty**.
-7. In data entry, add a new record and open **Header**. Verify `visitnum_3` is still filled in, because the approval only gates survey use.
-8. Log in as a REDCap administrator, open the module configuration, review the query, and save.
-9. Verify the warning is gone and that a new public survey fills `visitnum_3` again.
+1. Log in as the non-admin user and open the Default From Query module configuration in Project 3.
+2. Change **Additional Project ID 1 (pid1)** of `next_visitnum_two_projects` to the Project ID of **Project 1** and save. (Non-admins cannot see or change the SQL or the **Allow on survey pages** box, but they can change the query name and the additional project IDs.)
+3. Verify that a yellow **Default From Query** warning naming `next_visitnum_two_projects` appears on the **External Modules** page and in the **Online Designer**.
+4. Verify that the project **Logging** page has a "Default From Query: survey use suspended" entry.
+5. Open **Header** for record `101` at **Follow-Up 1** as a survey. Verify `visitnum` still shows **2**, because that query is still approved, and `visitnum_2` is **empty**. Close the survey without submitting.
+6. Log in as a REDCap administrator, open the module configuration, set pid1 of `next_visitnum_two_projects` back to the Project ID of **Project 2**, and save.
+7. Verify the warning is gone and that the Follow-Up 1 survey for record `101` shows `visitnum_2` = **2** again.
 
-Repeat steps 1–9 with a change to **Additional Project ID 1** on `next_visitnum_two_projects` and check `visitnum_2` instead.
+### Note on public surveys
+
+Public survey links also work for approved queries. For a new record, though, `[record-name]` is an ID REDCap has provisionally assigned to a record that isn't saved yet, so queries that look up the current record's own data, like the two above, return nothing. See the Surveys section of README.md.

@@ -129,7 +129,11 @@ class DefaultFromQuery extends AbstractExternalModule
         if (empty($project_id) || !defined('PAGE')) {
             return;
         }
-        if (!in_array(PAGE, ['ExternalModules/manager/project.php', 'Design/online_designer.php'], true)) {
+        // REDCap sets PAGE from the last two path components, so the project
+        // External Modules page (ExternalModules/manager/project.php, or
+        // external_modules/manager/project.php on older installs) is
+        // "manager/project.php".
+        if (!in_array(PAGE, ['manager/project.php', 'Design/online_designer.php'], true)) {
             return;
         }
 

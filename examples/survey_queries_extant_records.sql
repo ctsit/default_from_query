@@ -1,7 +1,0 @@
-select coalesce(max(max_value) + 1, 1) as next_value
-from (
-        select max(cast(value as SIGNED)) as max_value
-        from [data-table]
-        where project_id = [project-id]
-            and field_name = [field-name]
-    ) as dummy
