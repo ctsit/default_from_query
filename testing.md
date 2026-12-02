@@ -21,7 +21,7 @@ This test verifies that the `next_visitnum` query correctly suggests the next se
    - **Query Name:** `next_visitnum`
    - **SQL:** paste the contents of `examples/one_project.sql`
    - Leave additional project ID fields blank.
-4. Save the configuration.
+4. Save the configuration. The dialog should look like the [configuration screenshot in README.md](README.md#2-define-a-query).
 
 ### Test 1a: New record starts at visit number 1
 
@@ -107,6 +107,8 @@ The expected values below assume **Project 2** is as Tests 1 and 2 left it: reco
 4. Verify:
    - "Visit Number" (`visitnum`) shows **3**: record 102's Baseline visit number (2) plus 1.
    - "Visit Number (using a query of two projects)" (`visitnum_2`) shows **6**: the larger of record 102's `visitnum_2` here (2) and in Project 2 (5), plus 1.
+
+   ![Follow-Up 1 survey for record 102 with Visit Number 3 and 6](images/test3a_survey_prefilled.png)
 5. Submit the survey.
 
 ### Test 3b: Survey link opened by a respondent who isn't logged in
@@ -136,7 +138,11 @@ The expected values below assume **Project 2** is as Tests 1 and 2 left it: reco
 1. Log in as the non-admin user and open the Default From Query module configuration in Project 3.
 2. Change **Additional Project ID 1 (pid1)** of `next_visitnum_two_projects` to the Project ID of **Project 1** and save. (Non-admins cannot see or change the SQL or the **Allow on survey pages** box, but they can change the query name and the additional project IDs.)
 3. Verify that a yellow **Default From Query** warning naming `next_visitnum_two_projects` appears on the **External Modules** page and in the **Online Designer**.
+
+   ![Warning banner naming next_visitnum_two_projects](images/survey_warning_banner.png)
 4. Verify that the project **Logging** page has a "Default From Query: survey use suspended" entry.
+
+   ![Logging entries for the pid1 change and the suspended survey use](images/test3e_logging.png)
 5. Open **Header** for record `101` at **Follow-Up 1** as a survey. Verify `visitnum` still shows **2**, because that query is still approved, and `visitnum_2` is **empty**. Close the survey without submitting.
 6. Log in as a REDCap administrator, open the module configuration, set pid1 of `next_visitnum_two_projects` back to the Project ID of **Project 2**, and save.
 7. Verify the warning is gone and that the Follow-Up 1 survey for record `101` shows `visitnum_2` = **2** again.
@@ -172,10 +178,12 @@ This test verifies that project designers who aren't REDCap administrators can r
 
 1. As the non-admin designer, repeat Test 3e step 2 (change pid1 of `next_visitnum_two_projects` to Project 1's ID and save).
 2. On the warning banner, click **View the queries**. Verify `next_visitnum_two_projects` shows **Pending administrator approval**.
+
+   ![Queries page showing next_visitnum_two_projects pending administrator approval](images/test4b_pending.png)
 3. As an administrator, set pid1 back to Project 2's ID and save. Reload the Queries page and verify it shows **Approved** again.
 
 ### Test 4c: Users without design rights can't view the page
 
 1. Log in as the user without design rights and open Project 3.
 2. Verify the **Default From Query: Queries** link is not in the left-hand menu.
-3. Paste the Queries page URL copied in Test 4a into the browser. Verify the page says you need Project Design and Setup rights and shows no queries.
+3. Paste the Queries page URL copied in Test 4a into the browser. Verify the page says "You do not have permission to access this page." and shows no queries. (REDCap blocks the page before the module's own access check runs.)
