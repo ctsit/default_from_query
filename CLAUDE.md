@@ -24,7 +24,9 @@ Hooks:
 - `redcap_data_entry_form_top()` — data entry forms; calls `setDefaultValues()` when the form has no data
 - `redcap_survey_page_top()` — survey pages; calls `setDefaultValues(..., $is_survey = true)` (only queries approved for surveys run), then appends `@DEFAULT` to each filled field's `action_tag_class` in `global $elements`, because REDCap builds survey elements before this hook fires
 - `redcap_module_save_configuration()` — a super-user save records fingerprints (name, SQL, pid1–3) of queries with `allow_on_surveys` in the system setting `survey-approvals-pid-<pid>`; a non-admin save leaves approvals alone and logs any query whose fingerprint no longer matches
-- `redcap_every_page_top()` — shows a warning on the External Modules and Online Designer pages for queries awaiting survey re-approval
+- `redcap_every_page_top()` — shows a warning on the External Modules and Online Designer pages for queries awaiting survey re-approval, linking to the Queries page
+
+`queries.php` is a read-only project page (config.json `links`) that shows designers and admins each query's SQL, pids, survey approval status and referencing fields. It checks `isSuperUser()` / `hasDesignRights()` itself; editing stays admin-only in the config dialog.
 
 ### Core flow
 

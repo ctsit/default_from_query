@@ -29,7 +29,7 @@ In the project's External Modules configuration for Default From Query, add one 
 | Field | Who can set it | Description |
 |-------|---------------|-------------|
 | **Query Name** | Any project administrator | A short identifier used to reference this query in action tags |
-| **SQL** | REDCap Admin only | A SQL statement that returns a single scalar value |
+| **SQL** | REDCap Admin only (project designers can view it on the [Queries page](#viewing-queries)) | A SQL statement that returns a single scalar value |
 | **Additional Project ID 1–3** | Any project administrator | Optional projects the SQL can reference as `[pid-1]`…`[pid-3]` |
 | **Allow on survey pages** | REDCap Admin only | Lets the query run on survey pages (see [Surveys](#surveys)) |
 
@@ -42,6 +42,17 @@ In the Online Designer, add the following action tag to any field you want auto-
 ```
 
 where `query_name` matches the **Query Name** configured in project settings. When a user opens a data entry form (or, for approved queries, a survey) for a record that has no existing data on that form, the module executes the associated query and injects the result as the field's default value.
+
+### Viewing queries
+
+The module configuration dialog hides the SQL from anyone who isn't a REDCap administrator. Users with **Project Design and Setup** rights can still read every query on the **Default From Query: Queries** page, linked from the project's left-hand menu under External Modules. For each query, the page shows:
+
+- its name and SQL
+- its additional project IDs, with project titles
+- its survey status: *Not allowed*, *Approved* or *Pending administrator approval*
+- the fields that reference it
+
+The page is read-only. Only REDCap administrators can change the SQL, because the module runs it with REDCap's own database account.
 
 ### Variable substitution in SQL
 

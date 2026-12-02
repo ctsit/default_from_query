@@ -148,7 +148,8 @@ class DefaultFromQuery extends AbstractExternalModule
         echo '<div class="alert alert-warning" style="max-width:800px;margin:10px 0;">'
             . '<b>Default From Query:</b> these queries were changed after a REDCap administrator allowed them on survey pages, '
             . 'so they will not run on surveys: ' . $names . '. '
-            . 'Ask a REDCap administrator to review the queries and save the module configuration to re-approve them.'
+            . 'Ask a REDCap administrator to review the queries and save the module configuration to re-approve them. '
+            . '<a href="' . htmlspecialchars($this->getUrl('queries.php'), ENT_QUOTES) . '">View the queries</a>.'
             . '</div>';
     }
 

@@ -144,3 +144,38 @@ The expected values below assume **Project 2** is as Tests 1 and 2 left it: reco
 ### Note on public surveys
 
 Public survey links also work for approved queries. For a new record, though, `[record-name]` is an ID REDCap has provisionally assigned to a record that isn't saved yet, so queries that look up the current record's own data, like the two above, return nothing. See the Surveys section of README.md.
+
+---
+
+## Test 4: Read-only Queries page
+
+This test verifies that project designers who aren't REDCap administrators can read each query's SQL on the **Default From Query: Queries** page, and that users without design rights can't. It uses **Project 3** from Test 3.
+
+### Prerequisites
+
+- The non-admin user from Test 3, with **Project Design and Setup** rights in Project 3.
+- A third user who is not an administrator and has **no** Project Design and Setup rights in Project 3.
+
+### Test 4a: Designers can view the queries
+
+1. Log in as the non-admin designer and open Project 3.
+2. Verify the left-hand menu, under **External Modules**, has a **Default From Query: Queries** link. Open it.
+3. Verify the page lists `next_visitnum` and `next_visitnum_two_projects`, and that each shows:
+   - its SQL, matching `examples/one_project.sql` and `examples/two_projects.sql`
+   - for `next_visitnum_two_projects`, **[pid-1]** with Project 2's ID and title
+   - **Survey pages:** *Approved*
+   - **Used by fields:** `visitnum` and `visitnum_2` respectively
+4. Verify there is no way to edit anything on the page.
+5. Open **External Modules → Default From Query → Configure** and verify the SQL is still hidden there.
+
+### Test 4b: Status reflects pending approval
+
+1. As the non-admin designer, repeat Test 3e step 2 (change pid1 of `next_visitnum_two_projects` to Project 1's ID and save).
+2. On the warning banner, click **View the queries**. Verify `next_visitnum_two_projects` shows **Pending administrator approval**.
+3. As an administrator, set pid1 back to Project 2's ID and save. Reload the Queries page and verify it shows **Approved** again.
+
+### Test 4c: Users without design rights can't view the page
+
+1. Log in as the user without design rights and open Project 3.
+2. Verify the **Default From Query: Queries** link is not in the left-hand menu.
+3. Paste the Queries page URL copied in Test 4a into the browser. Verify the page says you need Project Design and Setup rights and shows no queries.
