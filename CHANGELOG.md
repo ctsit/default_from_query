@@ -1,3 +1,8 @@
+# default_from_query (unreleased)
+
+## Bug fixes
+- Build the SQL text and its bound values separately so REDCap's Psalm taint scan no longer reports TaintedSql; values were already bound as parameters, so behavior is unchanged (@pbchase)
+
 # default_from_query 2.1.1 (released 2026-12-03)
 
 ## Bug fixes

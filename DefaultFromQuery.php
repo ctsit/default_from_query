@@ -16,6 +16,20 @@ use Records;
  */
 class DefaultFromQuery extends AbstractExternalModule
 {
+    /**
+     * Placeholders whose values are bound as query parameters.
+     */
+    const SQL_VARIABLES = [
+        'project-id',
+        'field-name',
+        'record-name',
+        'record-dag-id',
+        'event-id',
+        'current-instance',
+        'pid-1',
+        'pid-2',
+        'pid-3',
+    ];
 
     /**
      * @inheritdoc
@@ -275,7 +289,21 @@ class DefaultFromQuery extends AbstractExternalModule
                 'pid-3' => $query['pid3'] ?? null,
             ];
 
-            [$sql, $params] = $this->pipeSqlVariables($query['query_sql'], $project_id, $field_name, $record, $group_id, $event_id, $repeat_instance, $pids);
+            // The SQL text and the bound values are built separately so that
+            // request-derived values (e.g. the record) can only ever be bound.
+            $sql = $this->substituteDataTables($query['query_sql'], $project_id, $pids);
+            $params = $this->getSqlParams($sql, [
+                'project-id'       => $project_id,
+                'field-name'       => $field_name,
+                'record-name'      => $record,
+                'record-dag-id'    => $group_id,
+                'event-id'         => $event_id,
+                'current-instance' => $repeat_instance,
+                'pid-1'            => $pids['pid-1'],
+                'pid-2'            => $pids['pid-2'],
+                'pid-3'            => $pids['pid-3'],
+            ]);
+            $sql = $this->pipeSqlVariables($sql);
 
             $value = $this->executeQuery($sql, $params);
             if ($value === null) {
@@ -307,33 +335,20 @@ class DefaultFromQuery extends AbstractExternalModule
     }
 
     /**
-     * Substitutes smart variable placeholders in a SQL string with safe
-     * parameterized query markers.
+     * Substitutes data table placeholders with REDCap data table names.
      *
-     * Each placeholder occurrence is replaced with a ? and the corresponding
-     * value is appended to the returned params array in order, making the
-     * output safe for use with a prepared statement. The [data-table]
-     * placeholder is an exception: it is substituted directly as a table name
-     * and cannot be bound as a parameter.
+     * Table names cannot be bound as parameters, so [data-table],
+     * [data-table:N], [data-table:pid-1], [data-table:pid-2] and
+     * [data-table:pid-3] are replaced directly. Their values come only from
+     * the current project ID and the query's admin-defined project IDs.
      *
-     * Supported placeholders: [project-id], [field-name], [record-name],
-     * [record-dag-id], [event-id], [current-instance], [pid-1], [pid-2],
-     * [pid-3], [data-table], [data-table:N], [data-table:pid-1],
-     * [data-table:pid-2], [data-table:pid-3].
-     *
-     * @param string $sql            The raw SQL string containing placeholders.
-     * @param int    $project_id     The current REDCap project ID.
-     * @param string $field_name     The field name being processed.
-     * @param string $record_name    The current record ID. Note: Not yet existing (i.e., new) records will have a record id of null.
-     * @param int    $record_dag_id  The DAG id.
-     * @param int    $event_id       The event id.
-     * @param int    $instance       The instance number.
-     * @param array  $pids           The array of other PIDs
-     * @return array{0: string, 1: array} A tuple of [piped SQL, bound values].
+     * @param string $sql        The raw SQL string containing placeholders.
+     * @param int    $project_id The current REDCap project ID.
+     * @param array  $pids       The query's other project IDs, keyed pid-1 to pid-3.
+     * @return string
      */
-    function pipeSqlVariables($sql, $project_id, $field_name, $record_name, $record_dag_id, $event_id, $instance, $pids)
+    function substituteDataTables($sql, $project_id, $pids)
     {
-        // Table names cannot be bound parameters; substitute them directly.
         $sql = preg_replace_callback(
             '/\[data-table(?::(\d+))?\]/',
             function ($m) use ($project_id) {
@@ -348,30 +363,55 @@ class DefaultFromQuery extends AbstractExternalModule
             }
         }
 
-        $map = [
-            'project-id'       => $project_id,
-            'field-name'       => $field_name,
-            'record-name'      => $record_name,
-            'record-dag-id'    => $record_dag_id,
-            'event-id'         => $event_id,
-            'current-instance' => $instance,
-            'pid-1'            => $pids['pid-1'] ?? null,
-            'pid-2'            => $pids['pid-2'] ?? null,
-            'pid-3'            => $pids['pid-3'] ?? null,
-        ];
-        $pattern = '/\[(' . implode('|', array_keys($map)) . ')\]/';
+        return $sql;
+    }
 
+    /**
+     * Regex matching any placeholder listed in SQL_VARIABLES.
+     *
+     * @return string
+     */
+    function sqlVariablePattern()
+    {
+        return '/\[(' . implode('|', array_map(function ($name) {
+            return preg_quote($name, '/');
+        }, self::SQL_VARIABLES)) . ')\]/';
+    }
+
+    /**
+     * Replaces each smart variable placeholder in a SQL string with a ?
+     * parameter marker.
+     *
+     * Supported placeholders: [project-id], [field-name], [record-name],
+     * [record-dag-id], [event-id], [current-instance], [pid-1], [pid-2],
+     * [pid-3]. Call substituteDataTables() first, and build the bound values
+     * with getSqlParams() from the same string.
+     *
+     * @param string $sql SQL with data table placeholders already substituted.
+     * @return string
+     */
+    function pipeSqlVariables($sql)
+    {
+        return preg_replace($this->sqlVariablePattern(), '?', $sql);
+    }
+
+    /**
+     * Returns the values to bind for the ? markers pipeSqlVariables() will
+     * produce from the same SQL string, in order of appearance.
+     *
+     * @param string $sql    SQL with data table placeholders already substituted.
+     * @param array  $values Values keyed by placeholder name (see SQL_VARIABLES).
+     *                       Note: not yet existing (new) records have a record-name of null.
+     * @return array
+     */
+    function getSqlParams($sql, array $values)
+    {
+        preg_match_all($this->sqlVariablePattern(), $sql, $matches);
         $params = [];
-        $piped = preg_replace_callback(
-            $pattern,
-            function ($matches) use ($map, &$params) {
-                $params[] = $map[$matches[1]];
-                return '?';
-            },
-            $sql
-        );
-
-        return [$piped, $params];
+        foreach ($matches[1] as $name) {
+            $params[] = $values[$name] ?? null;
+        }
+        return $params;
     }
 
     /**

@@ -43,7 +43,9 @@ Queries are stored as project-level settings. Each stored query has:
 | Method | Purpose |
 |--------|---------|
 | `getQueryByName()` | Looks up a named query from project settings |
-| `pipeSqlVariables()` | Substitutes context placeholders into the SQL before execution |
+| `substituteDataTables()` | Replaces `[data-table…]` placeholders with table names (cannot be bound) |
+| `pipeSqlVariables()` | Replaces the `SQL_VARIABLES` placeholders with `?` markers; returns only the SQL string |
+| `getSqlParams()` | Returns the values to bind for those markers, in order. Kept separate from the SQL text so request-derived values (e.g. `$_GET['id']`) can only be bound, which keeps REDCap's Psalm taint scan passing |
 | `executeQuery()` | Runs the stored SQL and returns the scalar result |
 | `currentFormHasData()` | Prevents overwriting existing data |
 
