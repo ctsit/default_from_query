@@ -14,10 +14,20 @@
             "institution": "University of Florida - CTSI"
         }
     ],
+    "links": {
+        "project": [
+            {
+                "name": "Default From Query: Queries",
+                "icon": "fas fa-database",
+                "url": "queries.php",
+                "show-header-and-footer": true
+            }
+        ]
+    },
     "action-tags": [
         {
             "tag": "@DEFAULT-FROM-QUERY",
-            "description": "Sets a field's default value by executing a named SQL query stored in the module's project settings. The query must return a single value. Usage: @DEFAULT-FROM-QUERY='query_name'"
+            "description": "Sets a field's default value by executing a named SQL query stored in the module's project settings. The query must return a single value. Works on data entry forms, and on survey pages for queries a REDCap administrator has allowed on surveys. Usage: @DEFAULT-FROM-QUERY='query_name'"
         }
     ],
     "project-settings": [
@@ -57,6 +67,12 @@
                     "name": "Additional Project ID 3 (pid3)",
                     "type": "project-id",
                     "required": false
+                },
+                {
+                    "key": "allow_on_surveys",
+                    "name": "Allow on survey pages (results are shown to unauthenticated respondents; admin approval is voided if a non-admin edits this query)",
+                    "type": "checkbox",
+                    "super-users-only": true
                 }
             ]
         }

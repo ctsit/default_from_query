@@ -29,7 +29,17 @@ In the project's External Modules configuration for Default From Query, add one 
 | Field | Who can set it | Description |
 |-------|---------------|-------------|
 | **Query Name** | Any project administrator | A short identifier used to reference this query in action tags |
-| **SQL** | REDCap Admin only | A SQL statement that returns a single scalar value |
+| **SQL** | REDCap Admin only (project designers can view it on the [Queries page](#viewing-queries)) | A SQL statement that returns a single scalar value |
+| **Additional Project ID 1–3** | Any project administrator | Optional projects the SQL can reference as `[pid-1]`…`[pid-3]` |
+| **Allow on survey pages** | REDCap Admin only | Lets the query run on survey pages (see [Surveys](#surveys)) |
+
+A REDCap administrator sees every setting:
+
+![Module configuration dialog as seen by a REDCap administrator](images/config_dialog.png)
+
+Other project users with design rights see only the query names and additional project IDs:
+
+![Module configuration dialog as seen by a project designer who is not an administrator](images/config_dialog_nonadmin.png)
 
 ### 3. Reference the query by name in a field's action tag
 
@@ -39,7 +49,26 @@ In the Online Designer, add the following action tag to any field you want auto-
 @DEFAULT-FROM-QUERY='query_name'
 ```
 
-where `query_name` matches the **Query Name** configured in project settings. When a user opens a data entry form for a record that has no existing data on that form, the module executes the associated query and injects the result as the field's default value.
+where `query_name` matches the **Query Name** configured in project settings.
+
+![Online Designer field editor with @DEFAULT-FROM-QUERY in the Action Tags box](images/action_tag.png)
+
+When a user opens a data entry form (or, for approved queries, a survey) for a record that has no existing data on that form, the module executes the associated query and injects the result as the field's default value:
+
+![Data entry form with two fields pre-filled by queries](images/data_entry_prefilled.png)
+
+### Viewing queries
+
+The module configuration dialog hides the SQL from anyone who isn't a REDCap administrator. Users with **Project Design and Setup** rights can still read every query on the **Default From Query: Queries** page, linked from the project's left-hand menu under External Modules. For each query, the page shows:
+
+- its name and SQL
+- its additional project IDs, with project titles
+- its survey status: *Not allowed*, *Approved* or *Pending administrator approval*
+- the fields that reference it
+
+![The read-only Default From Query: Queries page](images/queries_page.png)
+
+The page is read-only. Only REDCap administrators can change the SQL, because the module runs it with REDCap's own database account.
 
 ### Variable substitution in SQL
 
@@ -116,6 +145,19 @@ from (
         )
     ) as dummy;
 ```
+
+### Surveys
+
+`@DEFAULT-FROM-QUERY` also works on survey pages, but only for queries a REDCap administrator has approved for surveys. This is opt-in because survey respondents are not logged in, and anything a query returns is shown to them.
+
+- **Approving a query:** a REDCap administrator ticks **Allow on survey pages** on the query and saves the module configuration. That save approves the query exactly as it stands: its name, SQL, and additional project IDs.
+- **Edits by non-admins void the approval:** project users without admin rights can still change a query's name and additional project IDs. If they change either on an approved query, the query stops running on surveys immediately. It keeps working on data entry forms. A warning naming the query appears on the project's External Modules page and in the Online Designer, and the change is recorded in the project's Logging. To restore survey use, a REDCap administrator reviews the query and saves the module configuration again.
+
+  ![Warning banner naming a query whose survey use is suspended](images/survey_warning_banner.png)
+- **New records:** on a public survey for a new record, `[record-name]` is the auto-numbered ID REDCap has provisionally assigned. That record isn't saved yet, so queries that look up the current record's own data return nothing. Queries that look across records, such as a project-wide maximum, work as expected.
+- Like data entry forms, surveys don't overwrite values that are already saved.
+
+Approvals are stored as a module system setting (`survey-approvals-pid-<project id>`), which only REDCap administrators can change.
 
 #### Draft Preview Mode
 

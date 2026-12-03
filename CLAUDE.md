@@ -20,10 +20,15 @@ There is no automated test suite. Testing is manual using the REDCap instance:
 
 All backend logic lives in a single file: **`DefaultFromQuery.php`**.
 
-The primary hook is:
-- `redcap_every_page_top()` — main entry point for data entry pages
+Hooks:
+- `redcap_data_entry_form_top()` — data entry forms; calls `setDefaultValues()` when the form has no data
+- `redcap_survey_page_top()` — survey pages; calls `setDefaultValues(..., $is_survey = true)` (only queries approved for surveys run), then appends `@DEFAULT` to each filled field's `action_tag_class` in `global $elements`, because REDCap builds survey elements before this hook fires
+- `redcap_module_save_configuration()` — a super-user save records fingerprints (name, SQL, pid1–3) of queries with `allow_on_surveys` in the system setting `survey-approvals-pid-<pid>`; a non-admin save leaves approvals alone and logs any query whose fingerprint no longer matches
+- `redcap_every_page_top()` — shows a warning on the External Modules and Online Designer pages for queries awaiting survey re-approval, linking to the Queries page
 
-### Core flow in `redcap_every_page_top()`
+`queries.php` is a read-only project page (config.json `links`) that shows designers and admins each query's SQL, pids, survey approval status and referencing fields. It checks `isSuperUser()` / `hasDesignRights()` itself; editing stays admin-only in the config dialog.
+
+### Core flow
 
 1. **`setDefaultValues()`** — The central method. Iterates project metadata, finds fields tagged with `@DEFAULT-FROM-QUERY`, looks up the named query from project settings, executes it against the REDCap database scoped to the current project, and injects the resulting value as the field default before REDCap renders the page.
 
@@ -55,6 +60,7 @@ Queries are stored at the **project level**. The settings schema for each query 
 | `query_name` | Identifier referenced in the action tag |
 | `query_sql` | The SQL to execute; must return a single scalar value (super-users only) |
 | `pid1`, `pid2`, `pid3` | Optional project IDs for queries that need to reference data from other projects |
+| `allow_on_surveys` | Checkbox (super-users only); the query runs on surveys only if checked AND its fingerprint was approved by a super-user save |
 
 ## Important Conventions
 
