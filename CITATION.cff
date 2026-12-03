@@ -33,8 +33,8 @@ url:
 abstract:
   Default From Query is a REDCap External Module that allows REDCap
   fields to be auto-populated with values derived from SQL queries 
-  against REDCap's own database. Queries are defined by a system 
-  administrator at the system level and referenced by name from a 
+  against REDCap's own database. Queries are defined by a REDCap 
+  administrator at the project level and referenced by name from a 
   field's action tag.
 keywords:
   - redcap
@@ -54,5 +54,5 @@ references:
     doi: 10.5281/zenodo.13650776
     notes: >-
       Default From Query is derived from this software.
-version: 2.0.1
-date-released: '2026-04-03'
+version: 2.1.0
+date-released: '2026-12-03'

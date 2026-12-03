@@ -1,4 +1,4 @@
-# default_from_query (unreleased)
+# default_from_query 2.1.0 (released 2026-12-03)
 
 ## Enhancements
 - Support `@DEFAULT-FROM-QUERY` on survey pages for queries a REDCap administrator allows on surveys via the new super-users-only **Allow on survey pages** setting (@pbchase)
