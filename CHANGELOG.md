@@ -1,3 +1,8 @@
+# default_from_query 2.1.1 (released 2026-12-03)
+
+## Bug fixes
+- Correct the DOI in CITATION.cff, which pointed to Auto Populate Fields instead of this module's concept DOI (@pbchase)
+
 # default_from_query 2.1.0 (released 2026-12-03)
 
 ## Enhancements

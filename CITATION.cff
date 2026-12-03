@@ -44,7 +44,7 @@ keywords:
   - "redcap external module"
 identifiers:
   - type: doi
-    value: 10.5281/zenodo.19410243
+    value: 10.5281/zenodo.19225884
 license: Apache-2.0
 references:
   - type: software
@@ -54,5 +54,5 @@ references:
     doi: 10.5281/zenodo.13650776
     notes: >-
       Default From Query is derived from this software.
-version: 2.1.0
+version: 2.1.1
 date-released: '2026-12-03'
